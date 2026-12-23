@@ -16,8 +16,8 @@
   h2 { font-size: 15px; margin: 0 0 10px; }
   .video-wrap { position: relative; width: 100%; border-radius: 10px; overflow: hidden; background: #111; margin-bottom: 8px; display: none; }
   video { width: 100%; display: block; max-height: 260px; object-fit: cover; }
-  .guide-line { position: absolute; left: 8%; right: 8%; top: 50%; height: 2px; background: rgba(255, 59, 48, 0.85); box-shadow: 0 0 6px #ff3b30; pointer-events: none; }
-  .guide-box { position: absolute; left: 8%; right: 8%; top: 28%; bottom: 28%; border: 2px solid rgba(255,255,255,0.75); border-radius: 8px; pointer-events: none; }
+  .guide-box { position: absolute; left: 6%; right: 6%; top: 34%; bottom: 34%; border: 2px solid rgba(255,255,255,0.85); border-radius: 8px; pointer-events: none; }
+  .guide-line { position: absolute; left: 6%; right: 6%; top: 50%; height: 2px; background: rgba(255, 59, 48, 0.9); box-shadow: 0 0 6px #ff3b30; pointer-events: none; }
   .status { font-size: 12px; color: var(--sub); background: #f3f5f8; padding: 8px 10px; border-radius: 8px; margin-bottom: 10px; word-break: break-all; }
   .scan-btns { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; margin-bottom: 10px; }
   .btn-scan { padding: 13px 8px; font-size: 15px; font-weight: bold; border: none; border-radius: 10px; background: var(--primary); color: #fff; }
@@ -52,11 +52,11 @@
   <div class="card">
     <h2>1. バーコード検索＆連携</h2>
     <div id="videoWrap" class="video-wrap">
-      <video id="video" playsinline muted></video>
+      <video id="video" playsinline muted autoplay></video>
       <div class="guide-box"></div>
       <div class="guide-line"></div>
     </div>
-    <div id="status" class="status">待機中（15〜20cm離して赤い線にバーコードを合わせます）</div>
+    <div id="status" class="status">待機中（15〜20cm離し、中央帯にバーコードを横向きで合わせてください）</div>
     <div class="scan-btns">
       <button id="scanBtn" class="btn-scan" onclick="toggleScan()">カメラで読取</button>
       <label class="btn-photo" style="margin:0;display:flex;align-items:center;justify-content:center;">
@@ -111,10 +111,19 @@
     </div>
   </div>
 
+  <canvas id="cropCanvas" style="display:none;"></canvas>
+
 <script>
-  let codeReader = null;
+  let reader = null;
+  let stream = null;
+  let rafId = null;
   let isScanning = false;
+  let scanStartTime = 0;
+  let lastCandidate = '';
+  let candidateCount = 0;
+  let isDecodingFrame = false;
   let category = 'book';
+
   const setStatus = (msg) => { document.getElementById('status').textContent = msg; };
 
   function isbn13ToAsin(code) {
@@ -146,20 +155,32 @@
 
   function clearCode() { document.getElementById('codeInput').value = ''; updateCode(); }
 
+  function createReader() {
+    const hints = new Map();
+    hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
+      ZXing.BarcodeFormat.EAN_13,
+      ZXing.BarcodeFormat.EAN_8,
+      ZXing.BarcodeFormat.UPC_A,
+      ZXing.BarcodeFormat.UPC_E
+    ]);
+    hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+    return new ZXing.MultiFormatReader();
+  }
+
   function stopScan() {
-    if (codeReader) {
-      try { codeReader.reset(); } catch (_) {}
+    isScanning = false;
+    isDecodingFrame = false;
+    if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+    if (stream) {
+      stream.getTracks().forEach(t => t.stop());
+      stream = null;
     }
     const video = document.getElementById('video');
-    if (video.srcObject) {
-      video.srcObject.getTracks().forEach(t => t.stop());
-      video.srcObject = null;
-    }
+    video.srcObject = null;
     document.getElementById('videoWrap').style.display = 'none';
     const btn = document.getElementById('scanBtn');
     btn.textContent = 'カメラで読取';
     btn.classList.remove('stop');
-    isScanning = false;
   }
 
   async function toggleScan() {
@@ -169,32 +190,20 @@
       return;
     }
     if (typeof ZXing === 'undefined') {
-      setStatus('エラー: ZXing読み込み失敗（通信状況を確認してください）');
+      setStatus('エラー: ZXing読み込み失敗');
       return;
     }
 
     const wrap = document.getElementById('videoWrap');
     const video = document.getElementById('video');
     const btn = document.getElementById('scanBtn');
-
     wrap.style.display = 'block';
     btn.textContent = 'スキャン停止';
     btn.classList.add('stop');
     setStatus('カメラ起動中...');
 
     try {
-      const hints = new Map();
-      hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
-        ZXing.BarcodeFormat.EAN_13,
-        ZXing.BarcodeFormat.EAN_8,
-        ZXing.BarcodeFormat.UPC_A,
-        ZXing.BarcodeFormat.UPC_E
-      ]);
-      hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
-
-      codeReader = new ZXing.BrowserMultiFormatReader(hints, 150);
-
-      const constraints = {
+      stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
         video: {
           facingMode: { ideal: 'environment' },
@@ -202,26 +211,72 @@
           height: { ideal: 720 },
           focusMode: { ideal: 'continuous' }
         }
-      };
-
-      isScanning = true;
-      setStatus('iPhoneを15〜20cm離し、赤い線にバーコードを横向きに合わせてください');
-
-      await codeReader.decodeFromConstraints(constraints, video, (result, err) => {
-        if (result) {
-          const text = result.getText();
-          // 本の2段バーコードの下段(192...)を誤読した場合は無視して上段(978...)を待つ
-          if (/^19[12]\d{10}$/.test(text)) {
-            setStatus(`下段コード(${text})を検出中…上段の978バーコードに合わせてください`);
-            return;
-          }
-          document.getElementById('codeInput').value = text;
-          updateCode();
-          setStatus(`読取完了: ${text}`);
-          if (navigator.vibrate) navigator.vibrate(80);
-          stopScan();
-        }
       });
+      video.srcObject = stream;
+      await video.play();
+
+      reader = createReader();
+      isScanning = true;
+      scanStartTime = performance.now();
+      lastCandidate = '';
+      candidateCount = 0;
+      setStatus('ピント合わせ中…（15〜20cm離してください）');
+
+      const canvas = document.getElementById('cropCanvas');
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+      const loop = () => {
+        if (!isScanning) return;
+        if (!isDecodingFrame && video.readyState >= 2 && video.videoWidth > 0) {
+          isDecodingFrame = true;
+          try {
+            const vw = video.videoWidth;
+            const vh = video.videoHeight;
+            // 中央帯（横88%・縦32%）を切り抜き
+            const sx = Math.floor(vw * 0.06);
+            const sy = Math.floor(vh * 0.34);
+            const sw = Math.floor(vw * 0.88);
+            const sh = Math.floor(vh * 0.32);
+
+            canvas.width = sw;
+            canvas.height = sh;
+            ctx.filter = 'grayscale(100%) contrast(135%)';
+            ctx.drawImage(video, sx, sy, sw, sh, 0, 0, sw, sh);
+
+            const luminanceSource = new ZXing.HTMLCanvasElementLuminanceSource(canvas);
+            const binaryBitmap = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(luminanceSource));
+            const res = reader.decode(binaryBitmap);
+
+            if (res && performance.now() - scanStartTime > 500) {
+              const text = res.getText();
+              if (/^19[12]\d{10}$/.test(text)) {
+                setStatus(`下段(${text})を検出中…上段978に合わせてください`);
+              } else if (text === lastCandidate) {
+                candidateCount += 1;
+                setStatus(`照合中 (${candidateCount}/2): ${text}`);
+                if (candidateCount >= 2) {
+                  document.getElementById('codeInput').value = text;
+                  updateCode();
+                  setStatus(`読取完了: ${text}`);
+                  if (navigator.vibrate) navigator.vibrate(80);
+                  stopScan();
+                  return;
+                }
+              } else {
+                lastCandidate = text;
+                candidateCount = 1;
+                setStatus(`候補検出 (1/2): ${text}`);
+              }
+            }
+          } catch (_) {
+            // 未検出フレームはスキップ
+          } finally {
+            isDecodingFrame = false;
+          }
+        }
+        rafId = requestAnimationFrame(loop);
+      };
+      rafId = requestAnimationFrame(loop);
     } catch (e) {
       stopScan();
       setStatus(`起動エラー: ${e?.name || e} / ${e?.message || ''}`);
@@ -246,14 +301,14 @@
         ZXing.BarcodeFormat.UPC_E
       ]);
       hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
-      const reader = new ZXing.BrowserMultiFormatReader(hints);
-      const res = await reader.decodeFromImageUrl(url);
+      const imgReader = new ZXing.BrowserMultiFormatReader(hints);
+      const res = await imgReader.decodeFromImageUrl(url);
       const text = res.getText();
       document.getElementById('codeInput').value = text;
       updateCode();
       setStatus(`写真から読取完了: ${text}`);
     } catch (e) {
-      setStatus('画像からバーコードを検出できませんでした（もう少し離して撮り直してください）');
+      setStatus('画像からバーコードを検出できませんでした');
     } finally {
       URL.revokeObjectURL(url);
       input.value = '';
