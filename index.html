@@ -4,203 +4,50 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>FBAリサーチ＆利益計算</title>
-<script src="https://unpkg.com/html5-qrcode"></script>
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <style>
   :root {
-    --bg: #f4f6f9;
-    --card: #ffffff;
-    --text: #1a1a1a;
-    --sub: #666666;
-    --primary: #0066cc;
-    --accent: #ff9900;
-    --plus: #0b875b;
-    --minus: #d93025;
-    --border: #dde2e8;
+    --bg: #f4f6f9; --card: #ffffff; --text: #1a1a1a; --sub: #666666;
+    --primary: #0066cc; --plus: #0b875b; --minus: #d93025; --border: #dde2e8;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    margin: 0;
-    padding: 12px 12px 40px;
-  }
-  .card {
-    background: var(--card);
-    border-radius: 14px;
-    padding: 14px;
-    margin-bottom: 12px;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
-  }
-  h2 {
-    font-size: 15px;
-    margin: 0 0 10px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  #reader {
-    width: 100%;
-    border-radius: 10px;
-    overflow: hidden;
-    background: #000;
-    margin-bottom: 10px;
-    display: none;
-  }
-  .btn-scan {
-    width: 100%;
-    padding: 13px;
-    font-size: 16px;
-    font-weight: bold;
-    border: none;
-    border-radius: 10px;
-    background: var(--primary);
-    color: #fff;
-    cursor: pointer;
-    margin-bottom: 10px;
-  }
+  body { font-family: -apple-system, "Hiragino Sans", sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 12px 12px 40px; }
+  .card { background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+  h2 { font-size: 15px; margin: 0 0 10px; }
+  #reader { width: 100%; min-height: 220px; border-radius: 10px; overflow: hidden; background: #111; margin-bottom: 8px; display: none; }
+  .status { font-size: 12px; color: var(--sub); background: #f3f5f8; padding: 8px 10px; border-radius: 8px; margin-bottom: 10px; word-break: break-all; }
+  .btn-scan { width: 100%; padding: 13px; font-size: 16px; font-weight: bold; border: none; border-radius: 10px; background: var(--primary); color: #fff; margin-bottom: 10px; }
   .btn-scan.stop { background: #555; }
-  .input-row {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 8px;
-  }
-  input[type="text"], input[type="number"] {
-    width: 100%;
-    padding: 11px;
-    font-size: 16px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    background: #fff;
-  }
-  .btn-clear {
-    padding: 0 14px;
-    border: 1px solid var(--border);
-    background: #f0f2f5;
-    border-radius: 8px;
-    font-size: 14px;
-    white-space: nowrap;
-  }
-  .asin-info {
-    font-size: 12px;
-    color: var(--sub);
-    margin-bottom: 10px;
-    min-height: 16px;
-  }
-  .links-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-  }
-  .link-btn {
-    display: block;
-    text-align: center;
-    text-decoration: none;
-    padding: 11px 6px;
-    border-radius: 8px;
-    font-size: 13px;
-    font-weight: bold;
-    color: #fff;
-    background: #333;
-  }
-  .link-btn.amz { background: #ff9900; color: #111; }
-  .link-btn.seller { background: #232f3e; }
-  .link-btn.mono { background: #0077b6; }
-  .link-btn.mercari { background: #ea352d; }
-  .cat-toggle {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-    margin-bottom: 12px;
-  }
-  .cat-btn {
-    padding: 10px;
-    border: 2px solid var(--border);
-    border-radius: 8px;
-    background: #fff;
-    font-size: 14px;
-    font-weight: bold;
-    color: var(--sub);
-  }
-  .cat-btn.active {
-    border-color: var(--primary);
-    background: #eef5ff;
-    color: var(--primary);
-  }
-  .calc-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    margin-bottom: 10px;
-  }
-  label {
-    display: block;
-    font-size: 12px;
-    color: var(--sub);
-    margin-bottom: 4px;
-    font-weight: bold;
-  }
-  .fee-presets {
-    display: flex;
-    gap: 6px;
-    margin-top: 4px;
-    flex-wrap: wrap;
-  }
-  .preset-chip {
-    font-size: 11px;
-    padding: 4px 8px;
-    border-radius: 6px;
-    border: 1px solid var(--border);
-    background: #f8f9fa;
-    color: #333;
-  }
-  .result-box {
-    background: #f8fafc;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 12px;
-    margin-top: 10px;
-  }
-  .profit-main {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    margin-bottom: 6px;
-  }
-  .profit-val {
-    font-size: 26px;
-    font-weight: 800;
-  }
-  .profit-val.plus { color: var(--plus); }
-  .profit-val.minus { color: var(--minus); }
-  .roi-val {
-    font-size: 16px;
-    font-weight: bold;
-  }
-  .detail-row {
-    display: flex;
-    justify-content: space-between;
-    font-size: 12px;
-    color: var(--sub);
-    margin-top: 4px;
-  }
-  .breakeven {
-    margin-top: 8px;
-    padding-top: 8px;
-    border-top: 1px dashed var(--border);
-    font-size: 13px;
-    display: flex;
-    justify-content: space-between;
-    font-weight: bold;
-  }
+  .input-row { display: flex; gap: 8px; margin-bottom: 8px; }
+  input { width: 100%; padding: 11px; font-size: 16px; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+  .btn-clear { padding: 0 14px; border: 1px solid var(--border); background: #f0f2f5; border-radius: 8px; font-size: 14px; white-space: nowrap; }
+  .asin-info { font-size: 12px; color: var(--sub); margin-bottom: 10px; min-height: 16px; }
+  .links-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .link-btn { display: block; text-align: center; text-decoration: none; padding: 11px 6px; border-radius: 8px; font-size: 13px; font-weight: bold; color: #fff; }
+  .amz { background: #ff9900; color: #111; }
+  .seller { background: #232f3e; }
+  .mono { background: #0077b6; }
+  .mercari { background: #ea352d; }
+  .cat-toggle, .calc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  .cat-btn { padding: 10px; border: 2px solid var(--border); border-radius: 8px; background: #fff; font-size: 14px; font-weight: bold; color: var(--sub); }
+  .cat-btn.active { border-color: var(--primary); background: #eef5ff; color: var(--primary); }
+  label { display: block; font-size: 12px; color: var(--sub); margin-bottom: 4px; font-weight: bold; }
+  .fee-presets { display: flex; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
+  .preset-chip { font-size: 11px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--border); background: #f8f9fa; color: #333; }
+  .result-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+  .profit-main, .detail-row, .breakeven { display: flex; justify-content: space-between; align-items: baseline; }
+  .profit-val { font-size: 26px; font-weight: 800; }
+  .plus { color: var(--plus); }
+  .minus { color: var(--minus); }
+  .detail-row { font-size: 12px; color: var(--sub); margin-top: 4px; }
+  .breakeven { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); font-size: 13px; font-weight: bold; }
 </style>
 </head>
 <body>
-
-  <!-- スキャン＆リンク連携カード -->
   <div class="card">
     <h2>1. バーコード検索＆連携</h2>
     <div id="reader"></div>
+    <div id="status" class="status">待機中（ボタンを押してカメラ起動）</div>
     <button id="scanBtn" class="btn-scan" onclick="toggleScan()">カメラでバーコード読取</button>
 
     <div class="input-row">
@@ -210,32 +57,23 @@
     <div id="asinInfo" class="asin-info"></div>
 
     <div class="links-grid">
-      <a id="linkAmz" class="link-btn amz" href="#" target="_blank">Amazon商品ページ</a>
-      <a id="linkSeller" class="link-btn seller" href="#" target="_blank">セラーセントラル登録</a>
-      <a id="linkMono" class="link-btn mono" href="#" target="_blank">モノトレーサー(相場)</a>
-      <a id="linkMercari" class="link-btn mercari" href="#" target="_blank">メルカリ検索</a>
+      <a id="linkAmz" class="link-btn amz" href="#" target="_blank" rel="noopener">Amazon商品ページ</a>
+      <a id="linkSeller" class="link-btn seller" href="#" target="_blank" rel="noopener">セラーセントラル登録</a>
+      <a id="linkMono" class="link-btn mono" href="#" target="_blank" rel="noopener">モノトレーサー(相場)</a>
+      <a id="linkMercari" class="link-btn mercari" href="#" target="_blank" rel="noopener">メルカリ検索</a>
     </div>
   </div>
 
-  <!-- FBA利益計算カード -->
   <div class="card">
     <h2>2. FBA利益計算機</h2>
     <div class="cat-toggle">
       <button id="catBook" class="cat-btn active" onclick="setCategory('book')">本（成約料80円）</button>
       <button id="catMedia" class="cat-btn" onclick="setCategory('media')">CD・DVD（成約料140円）</button>
     </div>
-
     <div class="calc-grid">
-      <div>
-        <label>仕入れ値（円）</label>
-        <input type="number" id="buyPrice" inputmode="numeric" placeholder="例: 110" oninput="calc()">
-      </div>
-      <div>
-        <label>想定売値（円）</label>
-        <input type="number" id="sellPrice" inputmode="numeric" placeholder="例: 1200" oninput="calc()">
-      </div>
+      <div><label>仕入れ値（円）</label><input type="number" id="buyPrice" inputmode="numeric" placeholder="例: 110" oninput="calc()"></div>
+      <div><label>想定売値（円）</label><input type="number" id="sellPrice" inputmode="numeric" placeholder="例: 1200" oninput="calc()"></div>
     </div>
-
     <div class="calc-grid">
       <div>
         <label>FBA配送代行手数料（目安）</label>
@@ -247,48 +85,26 @@
           <button class="preset-chip" onclick="setFbaFee(434)">434円</button>
         </div>
       </div>
-      <div>
-        <label>納品送料・資材（1点あたり）</label>
-        <input type="number" id="inboundFee" inputmode="numeric" value="50" oninput="calc()">
-      </div>
+      <div><label>納品送料・資材（1点あたり）</label><input type="number" id="inboundFee" inputmode="numeric" value="50" oninput="calc()"></div>
     </div>
-
     <div class="result-box">
-      <div class="profit-main">
-        <span style="font-size:13px;font-weight:bold;">見込み利益</span>
-        <span id="profitVal" class="profit-val">0円</span>
-      </div>
-      <div class="detail-row">
-        <span>利益率（売値に対する割合）</span>
-        <span id="marginVal" class="roi-val">0%</span>
-      </div>
-      <div class="detail-row">
-        <span>販売手数料 (15%) + 成約料</span>
-        <span id="amzFeeVal">0円</span>
-      </div>
-      <div class="detail-row">
-        <span>FBA手数料 + 納品コスト</span>
-        <span id="totalFbaVal">0円</span>
-      </div>
-      <div class="breakeven">
-        <span>損益分岐ライン（赤字にならない売値）</span>
-        <span id="breakEvenVal">0円</span>
-      </div>
+      <div class="profit-main"><span style="font-size:13px;font-weight:bold;">見込み利益</span><span id="profitVal" class="profit-val">0円</span></div>
+      <div class="detail-row"><span>利益率（売値に対する割合）</span><span id="marginVal">0%</span></div>
+      <div class="detail-row"><span>販売手数料 (15%) + 成約料</span><span id="amzFeeVal">0円</span></div>
+      <div class="detail-row"><span>FBA手数料 + 納品コスト</span><span id="totalFbaVal">0円</span></div>
+      <div class="breakeven"><span>損益分岐ライン（赤字にならない売値）</span><span id="breakEvenVal">0円</span></div>
     </div>
   </div>
 
 <script>
-  let html5QrCode = null;
-  let isScanning = false;
-  let category = 'book'; // 'book' or 'media'
+  let scanner = null, isScanning = false, category = 'book';
+  const setStatus = (msg) => { document.getElementById('status').textContent = msg; };
 
   function isbn13ToAsin(code) {
     if (!/^97[89]\d{10}$/.test(code)) return null;
     const core = code.slice(3, 12);
     let sum = 0;
-    for (let i = 0; i < 9; i++) {
-      sum += parseInt(core[i], 10) * (10 - i);
-    }
+    for (let i = 0; i < 9; i++) sum += parseInt(core[i], 10) * (10 - i);
     const rem = 11 - (sum % 11);
     const check = rem === 10 ? 'X' : (rem === 11 ? '0' : String(rem));
     return core + check;
@@ -297,82 +113,80 @@
   function updateCode() {
     const raw = document.getElementById('codeInput').value.replace(/\D/g, '');
     const info = document.getElementById('asinInfo');
-    const linkAmz = document.getElementById('linkAmz');
-    const linkSeller = document.getElementById('linkSeller');
-    const linkMono = document.getElementById('linkMono');
-    const linkMercari = document.getElementById('linkMercari');
-
     if (!raw) {
       info.textContent = '';
-      linkAmz.href = '#';
-      linkSeller.href = '#';
-      linkMono.href = '#';
-      linkMercari.href = '#';
+      ['linkAmz','linkSeller','linkMono','linkMercari'].forEach(id => document.getElementById(id).href = '#');
       return;
     }
-
     const asin = isbn13ToAsin(raw);
     const target = asin || raw;
-    info.textContent = asin
-      ? `変換ASIN: ${asin}（本として認識）`
-      : `コード: ${raw}（JAN / 一般検索）`;
-
-    linkAmz.href = asin
-      ? `https://www.amazon.co.jp/dp/${asin}`
-      : `https://www.amazon.co.jp/s?k=${encodeURIComponent(raw)}`;
-    linkSeller.href = `https://sellercentral.amazon.co.jp/product-search/search?q=${encodeURIComponent(target)}`;
-    linkMono.href = `https://mnrate.com/search?i=All&kwd=${encodeURIComponent(target)}`;
-    linkMercari.href = `https://jp.mercari.com/search?keyword=${encodeURIComponent(raw)}`;
+    info.textContent = asin ? `変換ASIN: ${asin}（本）` : `コード: ${raw}`;
+    document.getElementById('linkAmz').href = asin ? `https://www.amazon.co.jp/dp/${asin}` : `https://www.amazon.co.jp/s?k=${encodeURIComponent(raw)}`;
+    document.getElementById('linkSeller').href = `https://sellercentral.amazon.co.jp/product-search/search?q=${encodeURIComponent(target)}`;
+    document.getElementById('linkMono').href = `https://mnrate.com/search?i=All&kwd=${encodeURIComponent(target)}`;
+    document.getElementById('linkMercari').href = `https://jp.mercari.com/search?keyword=${encodeURIComponent(raw)}`;
   }
 
-  function clearCode() {
-    document.getElementById('codeInput').value = '';
-    updateCode();
-  }
+  function clearCode() { document.getElementById('codeInput').value = ''; updateCode(); }
 
-  function toggleScan() {
+  async function stopScan() {
     const btn = document.getElementById('scanBtn');
     const reader = document.getElementById('reader');
+    if (scanner && isScanning) {
+      try { await scanner.stop(); } catch (_) {}
+      try { await scanner.clear(); } catch (_) {}
+    }
+    reader.style.display = 'none';
+    btn.textContent = 'カメラでバーコード読取';
+    btn.classList.remove('stop');
+    isScanning = false;
+  }
 
-    if (isScanning && html5QrCode) {
-      html5QrCode.stop().then(() => {
-        reader.style.display = 'none';
-        btn.textContent = 'カメラでバーコード読取';
-        btn.classList.remove('stop');
-        isScanning = false;
-      });
+  async function toggleScan() {
+    if (isScanning) { await stopScan(); setStatus('停止しました'); return; }
+    if (typeof Html5Qrcode === 'undefined') {
+      setStatus('エラー: ライブラリ読み込み失敗（CDNを確認）');
       return;
     }
-
+    const btn = document.getElementById('scanBtn');
+    const reader = document.getElementById('reader');
     reader.style.display = 'block';
     btn.textContent = 'スキャンを停止';
     btn.classList.add('stop');
-    html5QrCode = new Html5Qrcode("reader");
+    setStatus('カメラ起動中...');
 
-    html5QrCode.start(
-      { facingMode: "environment" },
-      { fps: 10, qrbox: { width: 250, height: 120 } },
-      (decodedText) => {
-        document.getElementById('codeInput').value = decodedText;
-        updateCode();
-        // 読み取ったら自動で停止して画面を見やすくする
-        html5QrCode.stop().then(() => {
-          reader.style.display = 'none';
-          btn.textContent = 'カメラでバーコード読取';
-          btn.classList.remove('stop');
-          isScanning = false;
-        });
-      },
-      () => {}
-    ).then(() => {
+    scanner = new Html5Qrcode('reader');
+    const config = {
+      fps: 10,
+      qrbox: { width: 260, height: 110 },
+      formatsToSupport: [
+        Html5QrcodeSupportedFormats.EAN_13,
+        Html5QrcodeSupportedFormats.EAN_8,
+        Html5QrcodeSupportedFormats.UPC_A,
+        Html5QrcodeSupportedFormats.UPC_E
+      ]
+    };
+    const onSuccess = async (decodedText) => {
+      document.getElementById('codeInput').value = decodedText;
+      updateCode();
+      setStatus(`読取完了: ${decodedText}`);
+      await stopScan();
+    };
+
+    try {
+      await scanner.start({ facingMode: { exact: 'environment' } }, config, onSuccess, () => {});
       isScanning = true;
-    }).catch((err) => {
-      alert("カメラを起動できませんでした: " + err);
-      reader.style.display = 'none';
-      btn.textContent = 'カメラでバーコード読取';
-      btn.classList.remove('stop');
-      isScanning = false;
-    });
+      setStatus('背面カメラでバーコードを枠内に合わせてください');
+    } catch (e1) {
+      try {
+        await scanner.start({ facingMode: 'environment' }, config, onSuccess, () => {});
+        isScanning = true;
+        setStatus('カメラ起動完了（標準モード）');
+      } catch (e2) {
+        await stopScan();
+        setStatus(`起動エラー: ${e2?.name || e2} / ${e2?.message || ''}`);
+      }
+    }
   }
 
   function setCategory(cat) {
@@ -381,39 +195,29 @@
     document.getElementById('catMedia').classList.toggle('active', cat === 'media');
     calc();
   }
-
-  function setFbaFee(val) {
-    document.getElementById('fbaFee').value = val;
-    calc();
-  }
+  function setFbaFee(val) { document.getElementById('fbaFee').value = val; calc(); }
 
   function calc() {
     const buy = Number(document.getElementById('buyPrice').value) || 0;
     const sell = Number(document.getElementById('sellPrice').value) || 0;
     const fba = Number(document.getElementById('fbaFee').value) || 0;
     const inbound = Number(document.getElementById('inboundFee').value) || 0;
-
     const closingFee = category === 'book' ? 80 : 140;
     const refFee = Math.round(sell * 0.15);
     const totalAmzFee = sell > 0 ? refFee + closingFee : 0;
     const totalFbaCost = fba + inbound;
     const profit = sell > 0 ? sell - buy - totalAmzFee - totalFbaCost : -buy;
     const margin = sell > 0 ? ((profit / sell) * 100).toFixed(1) : '0.0';
-
-    // 損益分岐ライン: sell - 0.15*sell - closingFee - fba - inbound - buy = 0
-    // 0.85 * sell = buy + closingFee + fba + inbound
     const breakEven = Math.ceil((buy + closingFee + totalFbaCost) / 0.85);
 
     const pEl = document.getElementById('profitVal');
     pEl.textContent = `${profit.toLocaleString()}円`;
     pEl.className = 'profit-val ' + (profit > 0 ? 'plus' : (profit < 0 ? 'minus' : ''));
-
     document.getElementById('marginVal').textContent = `${margin}%`;
     document.getElementById('amzFeeVal').textContent = `${totalAmzFee.toLocaleString()}円`;
     document.getElementById('totalFbaVal').textContent = `${totalFbaCost.toLocaleString()}円`;
     document.getElementById('breakEvenVal').textContent = `${breakEven.toLocaleString()}円`;
   }
-
   calc();
 </script>
 </body>
